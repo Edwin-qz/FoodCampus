@@ -5,6 +5,7 @@ using FoodCampus.Infrastructure.Models.Data;
 using Microsoft.Data.SqlClient;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,14 +19,41 @@ public class OrderRepository(string connectionString) : IOrderRepository
         using var connection = new SqlConnection(connectionString);
         await connection.OpenAsync(cancellationToken);
 
-        const string sql = "SELECT [Id Pedido], [Id Usuario], [FechaHora], [Costo de Envio] FROM dbo.Pedido";
-        using var command = new SqlCommand(sql, connection);
-        using var reader = await command.ExecuteReaderAsync(cancellationToken);
-
-        while (await reader.ReadAsync(cancellationToken))
+        // Fetch all orders
+        var orders = new List<Order>();
+        const string sqlOrders = "SELECT [Id Pedido], [Id Usuario], [FechaHora], [Costo de Envio] FROM dbo.Pedido";
+        using (var cmdOrders = new SqlCommand(sqlOrders, connection))
+        using (var reader = await cmdOrders.ExecuteReaderAsync(cancellationToken))
         {
-            var entity = MapToOrderEntity(reader);
-            yield return entity.ToDomain();
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                orders.Add(MapToOrderEntity(reader).ToDomain());
+            }
+        }
+
+        // Fetch all details with Dish Name
+        var details = new List<OrderDetail>();
+        const string sqlDetails = @"
+            SELECT d.[Id Detalle], d.[Id Pedido], d.[Id Platillo], p.[Nombre] as [Nombre Platillo], d.[Cantidad], d.[Subtotal] 
+            FROM dbo.[Detalle de Pedido] d
+            JOIN dbo.Platillo p ON d.[Id Platillo] = p.[Id]";
+
+        using (var cmdDetails = new SqlCommand(sqlDetails, connection))
+        using (var reader = await cmdDetails.ExecuteReaderAsync(cancellationToken))
+        {
+            while (await reader.ReadAsync(cancellationToken))
+            {
+                details.Add(MapToDetailEntity(reader).ToDomain());
+            }
+        }
+
+        // Group details by order
+        var detailsLookup = details.ToLookup(d => d.OrderId);
+
+        foreach (var order in orders)
+        {
+            order.Details = detailsLookup[order.Id].ToList();
+            yield return order;
         }
     }
 
@@ -44,8 +72,13 @@ public class OrderRepository(string connectionString) : IOrderRepository
         var order = MapToOrderEntity(readerOrder).ToDomain();
         await readerOrder.CloseAsync();
 
-        // Load Details
-        const string sqlDetails = "SELECT [Id Detalle], [Id Pedido], [Id Platillo], [Cantidad], [Subtotal] FROM dbo.[Detalle de Pedido] WHERE [Id Pedido] = @OrderId";
+        // Load Details with Dish Name
+        const string sqlDetails = @"
+            SELECT d.[Id Detalle], d.[Id Pedido], d.[Id Platillo], p.[Nombre] as [Nombre Platillo], d.[Cantidad], d.[Subtotal] 
+            FROM dbo.[Detalle de Pedido] d
+            JOIN dbo.Platillo p ON d.[Id Platillo] = p.[Id]
+            WHERE d.[Id Pedido] = @OrderId";
+
         using var cmdDetails = new SqlCommand(sqlDetails, connection);
         cmdDetails.Parameters.AddWithValue("@OrderId", id);
 
@@ -141,6 +174,7 @@ public class OrderRepository(string connectionString) : IOrderRepository
             reader.GetInt32("Id Detalle"),
             reader.GetInt32("Id Pedido"),
             reader.GetInt32("Id Platillo"),
+            reader.GetString("Nombre Platillo"),
             reader.GetInt32("Cantidad"),
             reader.GetDecimal("Subtotal")
         );

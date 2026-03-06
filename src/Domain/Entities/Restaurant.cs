@@ -18,4 +18,6 @@ public class Restaurant(int id, string name, string specialty, TimeOnly openingT
     public TimeOnly OpeningTime { get; set; } = openingTime;
 
     public TimeOnly ClosingTime { get; set; } = closingTime;
+
+    public List<MenuItem> Menu { get; set; } = [];
 }

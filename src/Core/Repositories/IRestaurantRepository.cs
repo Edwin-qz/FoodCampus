@@ -29,4 +29,9 @@ public interface IRestaurantRepository
     /// Updates an existing restaurant's information.
     /// </summary>
     Task<bool> UpdateAsync(Restaurant restaurant, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Adds a menu item (platillo) to a restaurant.
+    /// </summary>
+    Task<int> AddMenuItemAsync(MenuItem menuItem, CancellationToken cancellationToken = default);
 }

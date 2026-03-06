@@ -14,6 +14,7 @@ public static class OrderDetailMapper
             entity.IdDetalle,
             entity.IdPedido,
             entity.IdPlatillo,
+            entity.NombrePlatillo,
             entity.Cantidad,
             entity.Subtotal
         );
@@ -25,6 +26,7 @@ public static class OrderDetailMapper
             domain.Id,
             domain.OrderId,
             domain.DishId,
+            domain.DishName,
             domain.Quantity,
             domain.Subtotal
         );

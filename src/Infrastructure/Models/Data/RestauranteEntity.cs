@@ -14,4 +14,6 @@ public partial class RestauranteEntity(int id, string nombre, string? especialid
     public TimeSpan HorarioDeApertura { get; set; } = horarioDeApertura;
 
     public TimeSpan HorarioDeCierre { get; set; } = horarioDeCierre;
+
+    public List<PlatilloEntity> Platillos { get; set; } = [];
 }
